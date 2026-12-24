@@ -652,6 +652,22 @@
                                     </Grid>
                                     <Slider x:Name="TextOpacitySlider" Style="{StaticResource SlimSlider}" Minimum="0" Maximum="100" Value="100" ValueChanged="TextOpacitySlider_ValueChanged" Margin="0,0,0,8"/>
 
+                                    <Grid Margin="0,2,0,8">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+                                        <Grid Grid.Row="0">
+                                            <TextBlock Text="低透明穿透" Style="{StaticResource OptionLabel}"/>
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                <Button x:Name="ClickThroughMinusButton" Style="{StaticResource SecondaryButton}" Width="30" Padding="0" Height="30" Click="ClickThroughMinusButton_Click" ToolTip="降低穿透阈值" Content="−" FontSize="15"/>
+                                                <TextBlock x:Name="ClickThroughThresholdText" Text="20%" Width="46" TextAlignment="Center" VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="{DynamicResource DrawerInkBrush}"/>
+                                                <Button x:Name="ClickThroughPlusButton" Style="{StaticResource SecondaryButton}" Width="30" Padding="0" Height="30" Click="ClickThroughPlusButton_Click" ToolTip="提高穿透阈值" Content="＋" FontSize="12"/>
+                                            </StackPanel>
+                                        </Grid>
+                                        <TextBlock x:Name="ClickThroughHint" Grid.Row="1" Text="背景不透明度低于 20% 时仅顶部 4 个按钮可点击，其余区域可穿透操作下层软件；0 为关闭" FontSize="10" Foreground="{DynamicResource DrawerMutedBrush}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                                    </Grid>
+
                                     <Grid Margin="0,2,0,6">
                                         <StackPanel VerticalAlignment="Center">
                                             <TextBlock Text="正文字号" Style="{StaticResource OptionLabel}"/>

@@ -28,6 +28,7 @@ public partial class NoteWindow : Window
     private readonly DispatcherTimer _countdownTimer;
     private readonly DispatcherTimer _dockTimer;
     private readonly DispatcherTimer _dockAnimTimer;
+    private readonly DispatcherTimer _clickThroughTimer;
     private readonly Dictionary<string, TextBox> _taskBoxes = new();
     private readonly Dictionary<string, CheckBox> _taskChecks = new();
     private readonly Dictionary<string, TextBlock> _sectionCountTexts = new();
@@ -47,6 +48,8 @@ public partial class NoteWindow : Window
     private bool _allowClose;
     private bool _drawerOpen;
     private bool _suppressDrawerEvents;
+    private bool _clickThroughActive;
+    private bool _windowClickThroughApplied;
     private bool _forceBodyVisible;
     private bool _lastBodyEmpty = true;
     private string? _pendingFocusTaskId;
@@ -122,6 +125,12 @@ public partial class NoteWindow : Window
         };
         _dockAnimTimer.Tick += (_, _) => OnDockAnimTick();
 
+        _clickThroughTimer = new DispatcherTimer(DispatcherPriority.Input)
+        {
+            Interval = TimeSpan.FromMilliseconds(25),
+        };
+        _clickThroughTimer.Tick += (_, _) => OnClickThroughTimerTick(null, EventArgs.Empty);
+
         Loaded += OnWindowLoaded;
         IsVisibleChanged += OnWindowIsVisibleChanged;
         LocationChanged += OnWindowLocationChanged;
@@ -172,6 +181,7 @@ public partial class NoteWindow : Window
         UpdatePlaceholders();
         UpdateCountdownVisual();
         InitializeDockOnLoad();
+        RefreshClickThroughState();
     }
 
     private void OnWindowLocationChanged(object? sender, EventArgs e)
@@ -218,6 +228,7 @@ public partial class NoteWindow : Window
         _countdownTimer.Stop();
         _dockTimer.Stop();
         _dockAnimTimer.Stop();
+        _clickThroughTimer.Stop();
         App.Instance.DataSaved -= OnAppDataSaved;
         App.Instance.DataSaveFailed -= OnAppDataSaveFailed;
         App.Instance.EdgeDockSettingChanged -= OnEdgeDockSettingChanged;
@@ -263,6 +274,8 @@ public partial class NoteWindow : Window
                 StopDockAnimation();
                 RevealDock(animate: false);
             }
+            RefreshClickThroughState();
+            if (_clickThroughActive) return;
             BodyBox.Focus();
             BodyBox.CaretIndex = BodyBox.Text.Length;
         }));
@@ -1371,7 +1384,9 @@ public partial class NoteWindow : Window
 
     private void OnWindowIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
-        if (!_isLoaded || _dockEdge == NoteModel.DockNone) return;
+        if (!_isLoaded) return;
+        RefreshClickThroughState();
+        if (_dockEdge == NoteModel.DockNone) return;
         if (IsVisible)
         {
             if (!IsDockActive())
@@ -1985,6 +2000,24 @@ public partial class NoteWindow : Window
 
         [DllImport("user32.dll")]
         public static extern uint GetDpiForWindow(IntPtr hwnd);
+
+        public const int GWL_EXSTYLE = -20;
+        public const int WS_EX_TRANSPARENT = 0x00000020;
+        public const uint SWP_NOSIZE = 0x0001;
+        public const uint SWP_NOMOVE = 0x0002;
+        public const uint SWP_NOZORDER = 0x0004;
+        public const uint SWP_NOACTIVATE = 0x0010;
+        public const uint SWP_FRAMECHANGED = 0x0020;
+
+        [DllImport("user32.dll")]
+        public static extern int GetWindowLong(IntPtr hWnd, int nIndex);
+
+        [DllImport("user32.dll")]
+        public static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
     }
 
     // ---------------------------------------------------------------- 设置抽屉
@@ -1992,6 +2025,7 @@ public partial class NoteWindow : Window
     {
         _drawerOpen = true;
         _dockLeaveSince = null;
+        RefreshClickThroughState();
         PopulateDrawer();
         // 设置界面打开时隐藏底下的便签内容，让抽屉本身充当实时透明度预览，避免两层文字重叠。
         CardRoot.Visibility = Visibility.Collapsed;
@@ -2023,6 +2057,7 @@ public partial class NoteWindow : Window
             TextOpacitySlider.Value = Math.Round(_note.TextOpacity);
             BgOpacityValue.Text = $"{Math.Round(_note.BackgroundOpacity):0}%";
             TextOpacityValue.Text = $"{Math.Round(_note.TextOpacity):0}%";
+            PopulateClickThroughSettings();
             FontSizeText.Text = $"{_note.FontSize:0} px";
             FontMinusButton.IsEnabled = _note.FontSize > 12.01;
             FontPlusButton.IsEnabled = _note.FontSize < 23.99;
@@ -2110,6 +2145,7 @@ public partial class NoteWindow : Window
         CountdownMessage.Text = string.Empty;
         ActionMessage.Text = string.Empty;
         UpdateCountdownCardMode();
+        RefreshClickThroughState();
         App.Instance.SaveNow();
     }
 
@@ -2124,7 +2160,9 @@ public partial class NoteWindow : Window
         var value = Math.Round(e.NewValue);
         _note.BackgroundOpacity = value;
         BgOpacityValue.Text = $"{value:0}%";
+        UpdateClickThroughHint();
         ApplyTheme();
+        RefreshClickThroughState();
         MarkDirty();
     }
 
@@ -2135,6 +2173,146 @@ public partial class NoteWindow : Window
         _note.TextOpacity = value;
         TextOpacityValue.Text = $"{value:0}%";
         ApplyTheme();
+        MarkDirty();
+    }
+
+    // ---------------------------------------------------------------- 低透明穿透
+
+    private bool IsClickThroughThresholdReached =>
+        _note.ClickThroughThreshold > 0 && _note.BackgroundOpacity + 0.001 < _note.ClickThroughThreshold;
+
+    private void RefreshClickThroughState()
+    {
+        var should = _isLoaded && IsVisible && !_drawerOpen && IsClickThroughThresholdReached;
+        if (!should)
+        {
+            _clickThroughActive = false;
+            _clickThroughTimer.Stop();
+            ApplyWindowClickThrough(false);
+            return;
+        }
+
+        if (!_clickThroughActive)
+        {
+            _clickThroughActive = true;
+            if (IsKeyboardFocusWithin) Keyboard.ClearFocus();
+            _clickThroughTimer.Start();
+        }
+        UpdateClickThroughHitRegion();
+    }
+
+    private void OnClickThroughTimerTick(object? sender, EventArgs e)
+    {
+        if (!_clickThroughActive)
+        {
+            _clickThroughTimer.Stop();
+            return;
+        }
+        UpdateClickThroughHitRegion();
+    }
+
+    private void UpdateClickThroughHitRegion()
+    {
+        // 鼠标位于顶部四个按钮上时恢复窗口点击，其余位置一律让鼠标穿透到下层窗口。
+        ApplyWindowClickThrough(!IsCursorOverHeaderActionButton());
+    }
+
+    private bool IsCursorOverHeaderActionButton()
+    {
+        if (!Native.GetCursorPos(out var cursor)) return false;
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero || !Native.GetWindowRect(hwnd, out var wr)) return false;
+
+        var dpi = VisualTreeHelper.GetDpi(this);
+        var scaleX = dpi.DpiScaleX > 0 ? dpi.DpiScaleX : 1;
+        var scaleY = dpi.DpiScaleY > 0 ? dpi.DpiScaleY : 1;
+        var screenPoint = new Point(cursor.X, cursor.Y);
+        return IsScreenPointInsideButton(PinButton, screenPoint, wr, scaleX, scaleY)
+            || IsScreenPointInsideButton(NewButton, screenPoint, wr, scaleX, scaleY)
+            || IsScreenPointInsideButton(MenuButton, screenPoint, wr, scaleX, scaleY)
+            || IsScreenPointInsideButton(CloseButton, screenPoint, wr, scaleX, scaleY);
+    }
+
+    private bool IsScreenPointInsideButton(FrameworkElement button, Point screenPoint, Native.RECT windowRect, double scaleX, double scaleY)
+    {
+        if (!button.IsVisible || button.ActualWidth <= 0 || button.ActualHeight <= 0) return false;
+        var topLeftLocal = button.TransformToAncestor(this).Transform(new Point(0, 0));
+        var bottomRightLocal = button.TransformToAncestor(this).Transform(new Point(button.ActualWidth, button.ActualHeight));
+        var left = windowRect.Left + topLeftLocal.X * scaleX;
+        var top = windowRect.Top + topLeftLocal.Y * scaleY;
+        var right = windowRect.Left + bottomRightLocal.X * scaleX;
+        var bottom = windowRect.Top + bottomRightLocal.Y * scaleY;
+        return screenPoint.X >= left && screenPoint.X <= right
+            && screenPoint.Y >= top && screenPoint.Y <= bottom;
+    }
+
+    private void ApplyWindowClickThrough(bool enabled)
+    {
+        if (_windowClickThroughApplied == enabled) return;
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero) return;
+
+        var exStyle = Native.GetWindowLong(hwnd, Native.GWL_EXSTYLE);
+        var newStyle = enabled
+            ? exStyle | Native.WS_EX_TRANSPARENT
+            : exStyle & ~Native.WS_EX_TRANSPARENT;
+        if (newStyle == exStyle)
+        {
+            _windowClickThroughApplied = enabled;
+            return;
+        }
+
+        Native.SetWindowLong(hwnd, Native.GWL_EXSTYLE, newStyle);
+        // 让扩展样式立即生效，同时不改变窗口位置、尺寸和 Z 序。
+        Native.SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0,
+            Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE | Native.SWP_FRAMECHANGED);
+        _windowClickThroughApplied = enabled;
+    }
+
+    private void PopulateClickThroughSettings()
+    {
+        var threshold = Math.Round(_note.ClickThroughThreshold);
+        ClickThroughThresholdText.Text = threshold <= 0 ? "关闭" : $"{threshold:0}%";
+        ClickThroughMinusButton.IsEnabled = threshold > 0;
+        ClickThroughPlusButton.IsEnabled = threshold < 100;
+        UpdateClickThroughHint();
+    }
+
+    private void UpdateClickThroughHint()
+    {
+        if (ClickThroughHint == null) return;
+        var threshold = Math.Round(_note.ClickThroughThreshold);
+        if (threshold <= 0)
+        {
+            ClickThroughHint.Text = "已关闭：整张便签均可点击";
+        }
+        else if (_note.BackgroundOpacity + 0.001 < threshold)
+        {
+            ClickThroughHint.Text = $"当前背景 {Math.Round(_note.BackgroundOpacity):0}% 低于阈值；返回便签后仅顶部 4 个按钮可点击，其余区域可穿透操作下层窗口";
+        }
+        else
+        {
+            ClickThroughHint.Text = $"背景不透明度低于 {threshold:0}% 时仅顶部 4 个按钮可点击，其余区域可穿透操作下层软件；0 为关闭";
+        }
+    }
+
+    private void ClickThroughMinusButton_Click(object sender, RoutedEventArgs e)
+    {
+        ChangeClickThroughThreshold(-5);
+    }
+
+    private void ClickThroughPlusButton_Click(object sender, RoutedEventArgs e)
+    {
+        ChangeClickThroughThreshold(5);
+    }
+
+    private void ChangeClickThroughThreshold(int delta)
+    {
+        var value = Math.Clamp(Math.Round(_note.ClickThroughThreshold) + delta, 0, 100);
+        if (Math.Abs(value - _note.ClickThroughThreshold) < 0.01) return;
+        _note.ClickThroughThreshold = value;
+        PopulateClickThroughSettings();
+        RefreshClickThroughState();
         MarkDirty();
     }
 

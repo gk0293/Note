@@ -12,6 +12,7 @@ public sealed class NoteModel : INotifyPropertyChanged
     private string _themeId = "warm";
     private double _backgroundOpacity = 100;
     private double _textOpacity = 100;
+    private double _clickThroughThreshold = 20;
     private double _fontSize = 15;
     private bool _isAlwaysOnTop;
     private DateTimeOffset _createdAt = DateTimeOffset.Now;
@@ -60,6 +61,7 @@ public sealed class NoteModel : INotifyPropertyChanged
     public string ThemeId { get => _themeId; set => SetField(ref _themeId, value ?? "warm"); }
     public double BackgroundOpacity { get => _backgroundOpacity; set => SetField(ref _backgroundOpacity, Math.Clamp(value, 0, 100)); }
     public double TextOpacity { get => _textOpacity; set => SetField(ref _textOpacity, Math.Clamp(value, 0, 100)); }
+    public double ClickThroughThreshold { get => _clickThroughThreshold; set => SetField(ref _clickThroughThreshold, Math.Clamp(value, 0, 100)); }
     public double FontSize { get => _fontSize; set => SetField(ref _fontSize, Math.Clamp(value, 12, 24)); }
     public bool IsAlwaysOnTop { get => _isAlwaysOnTop; set => SetField(ref _isAlwaysOnTop, value); }
     public DateTimeOffset CreatedAt { get => _createdAt; set => SetField(ref _createdAt, value); }
@@ -105,6 +107,7 @@ public sealed class NoteModel : INotifyPropertyChanged
             ThemeId = ThemeId,
             BackgroundOpacity = BackgroundOpacity,
             TextOpacity = TextOpacity,
+            ClickThroughThreshold = ClickThroughThreshold,
             FontSize = FontSize,
             IsAlwaysOnTop = IsAlwaysOnTop,
             CreatedAt = DateTimeOffset.Now,
@@ -130,6 +133,7 @@ public sealed class NoteModel : INotifyPropertyChanged
         ThemeId = NoteThemes.Get(ThemeId).Id;
         BackgroundOpacity = Math.Clamp(BackgroundOpacity, 0, 100);
         TextOpacity = Math.Clamp(TextOpacity, 0, 100);
+        ClickThroughThreshold = Math.Clamp(ClickThroughThreshold, 0, 100);
         FontSize = Math.Clamp(FontSize, 12, 24);
         WindowWidth = Math.Clamp(WindowWidth <= 0 ? DefaultWindowWidth : WindowWidth, MinWindowWidth, MaxWindowWidth);
         WindowHeight = Math.Clamp(WindowHeight <= 0 ? DefaultWindowHeight : WindowHeight, MinWindowHeight, MaxWindowHeight);

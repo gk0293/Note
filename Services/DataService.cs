@@ -154,6 +154,7 @@ public sealed class DataService
                 ThemeId = source.ThemeId,
                 BackgroundOpacity = source.BackgroundOpacity,
                 TextOpacity = source.TextOpacity,
+                ClickThroughThreshold = source.ClickThroughThreshold,
                 FontSize = source.FontSize,
                 IsAlwaysOnTop = source.IsAlwaysOnTop,
                 CreatedAt = source.CreatedAt,
