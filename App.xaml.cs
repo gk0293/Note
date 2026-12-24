@@ -46,6 +46,8 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // 必须在创建任何窗口之前决定渲染模式：Win10 及更早系统统一改用软件渲染，避开旧显卡驱动导致的 WPF 渲染崩溃。
+        SystemCompat.Initialize();
         base.OnStartup(e);
 
         DispatcherUnhandledException += OnDispatcherUnhandledException;
@@ -53,6 +55,29 @@ public partial class App : Application
         {
             if (args.ExceptionObject is Exception ex) DataService.LogError("未处理的后台异常", ex);
         };
+
+        if (SystemCompat.IsBelowRuntimeMinimum)
+        {
+            DataService.LogCompatInfo();
+            try
+            {
+                MessageBox.Show(
+                    $"当前系统为 {SystemCompat.OsDisplayName}（{SystemCompat.OsVersion}）。\n\n" +
+                    "拾光便签需要 Windows 10 1607（内部版本 14393）或更高版本。\n" +
+                    "Windows 7 / 8 / 8.1 以及更早的 Windows 10 无法运行当前版本，请先升级系统。",
+                    "拾光便签 · 系统版本不兼容",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+            catch
+            {
+                // 极端精简系统可能没有消息框组件，直接退出。
+            }
+            Shutdown();
+            return;
+        }
+
+        DataService.LogCompatInfo();
 
         try
         {
@@ -93,7 +118,22 @@ public partial class App : Application
         }
 
         _dataService = new DataService();
-        var load = _dataService.Load();
+        LoadResult load;
+        try
+        {
+            load = _dataService.Load();
+        }
+        catch (Exception ex)
+        {
+            // 程序放在只读目录、受控目录或旧系统权限异常时，退化为临时数据继续启动，避免直接崩溃。
+            DataService.LogError("加载便签数据失败，已使用临时数据启动", ex);
+            load = new LoadResult
+            {
+                Settings = new AppSettings { AutoStart = true, IsFirstRun = true },
+                IsFresh = true,
+                HadCorruptFile = false,
+            };
+        }
         Notes = load.Notes;
         Settings = load.Settings;
 
@@ -157,11 +197,39 @@ public partial class App : Application
         }
 
         ProcessStartupCountdowns();
-        _tray?.Show(Settings.AutoStart);
+        try
+        {
+            _tray?.Show(Settings.AutoStart);
+        }
+        catch (Exception ex)
+        {
+            DataService.LogError("显示托盘图标失败", ex);
+        }
 
+        var failedStartupWindows = 0;
         foreach (var note in Notes.Where(n => !n.IsDeleted && n.IsOpen).OrderBy(n => n.CreatedAt).ToList())
         {
-            ShowNote(note, activate: false, focusEditor: false, persist: false);
+            if (ShowNote(note, activate: false, focusEditor: false, persist: false) == null)
+            {
+                failedStartupWindows++;
+            }
+        }
+
+        if (failedStartupWindows > 0 && _noteWindows.Count == 0)
+        {
+            try
+            {
+                MessageBox.Show(
+                    "便签窗口未能正常显示，程序已启用兼容模式继续运行。\n" +
+                    "请查看程序目录下 Data\\error.log 与 Data\\compat.log 了解详情。",
+                    "拾光便签 · 兼容模式",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+            catch
+            {
+                // 提示框失败不影响托盘与后续操作。
+            }
         }
 
         ScheduleSave();
@@ -308,22 +376,35 @@ public partial class App : Application
         }
 
         note.IsOpen = true;
-        var window = new NoteWindow(note);
-        _noteWindows[note.Id] = window;
-        window.Closed += (_, _) =>
+        NoteWindow? window = null;
+        try
         {
-            if (_noteWindows.TryGetValue(note.Id, out var current) && ReferenceEquals(current, window))
+            window = new NoteWindow(note);
+            _noteWindows[note.Id] = window;
+            var createdWindow = window;
+            window.Closed += (_, _) =>
             {
-                _noteWindows.Remove(note.Id);
+                if (_noteWindows.TryGetValue(note.Id, out var current) && ReferenceEquals(current, createdWindow))
+                {
+                    _noteWindows.Remove(note.Id);
+                }
+            };
+            window.Show();
+            if (activate)
+            {
+                window.Activate();
+                window.RevealFromDockForActivation();
             }
-        };
-        window.Show();
-        if (activate)
-        {
-            window.Activate();
-            window.RevealFromDockForActivation();
+            if (focusEditor) window.FocusBody();
         }
-        if (focusEditor) window.FocusBody();
+        catch (Exception ex)
+        {
+            DataService.LogError("创建便签窗口失败", ex);
+            _noteWindows.Remove(note.Id);
+            note.IsOpen = false;
+            try { window?.CloseForGood(); } catch { /* 忽略清理失败。 */ }
+            return null;
+        }
 
         if (persist)
         {
@@ -479,14 +560,23 @@ public partial class App : Application
 
     public void ShowManager()
     {
-        if (_manager == null)
+        try
         {
-            _manager = new ManagerWindow();
+            if (_manager == null)
+            {
+                _manager = new ManagerWindow();
+            }
+            _manager.Show();
+            if (_manager.WindowState == WindowState.Minimized) _manager.WindowState = WindowState.Normal;
+            _manager.Activate();
+            _manager.RefreshView();
         }
-        _manager.Show();
-        if (_manager.WindowState == WindowState.Minimized) _manager.WindowState = WindowState.Normal;
-        _manager.Activate();
-        _manager.RefreshView();
+        catch (Exception ex)
+        {
+            DataService.LogError("打开便签中心失败", ex);
+            _manager = null;
+            _tray?.ShowBalloon("便签中心打开失败", "请查看程序目录下 Data\\error.log 了解详情。", WinForms.ToolTipIcon.Warning);
+        }
     }
 
     public void OnManagerHidden()

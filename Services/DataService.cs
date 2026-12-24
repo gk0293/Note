@@ -23,6 +23,7 @@ public sealed class DataService
     public static string NotesBackupPath => Path.Combine(DataDirectory, "notes.bak.json");
     public static string SettingsPath => Path.Combine(DataDirectory, "settings.json");
     public static string ErrorLogPath => Path.Combine(DataDirectory, "error.log");
+    public static string CompatLogPath => Path.Combine(DataDirectory, "compat.log");
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -266,8 +267,23 @@ public sealed class DataService
         try
         {
             Directory.CreateDirectory(DataDirectory);
-            var line = $"[{DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss}] {context}: {ex}\r\n";
+            var line = $"[{DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss}] {context}: {ex}\r\n    环境: {SystemCompat.Describe()}\r\n";
             File.AppendAllText(ErrorLogPath, line, Encoding.UTF8);
+        }
+        catch
+        {
+            // 记录日志本身不能抛出异常。
+        }
+    }
+
+    /// <summary>每次启动覆盖写入当前系统与兼容模式信息，便于低版本系统排障。</summary>
+    public static void LogCompatInfo()
+    {
+        try
+        {
+            Directory.CreateDirectory(DataDirectory);
+            var line = $"[{DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss}] {SystemCompat.Describe()}\r\n";
+            File.WriteAllText(CompatLogPath, line, Encoding.UTF8);
         }
         catch
         {

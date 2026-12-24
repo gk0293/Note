@@ -17,6 +17,8 @@
     <Description>把重要的事，留在眼前。一款轻巧的 Windows 桌面便签。</Description>
     <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
     <InvariantGlobalization>false</InvariantGlobalization>
+    <!-- 项目以 WPF 为主，仅用 WinForms 的托盘和屏幕枚举；DPI 声明仍由 app.manifest 供 WPF 使用。 -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

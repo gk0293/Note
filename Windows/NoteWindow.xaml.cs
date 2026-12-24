@@ -1460,8 +1460,7 @@ public partial class NoteWindow : Window
         var screen = WinForms.Screen.FromRectangle(rect);
         var workArea = screen.WorkingArea;
         var bounds = screen.Bounds;
-        var dpi = Native.GetDpiForWindow(hwnd);
-        var scale = dpi > 0 ? dpi / 96.0 : 1.0;
+        var scale = SystemCompat.GetDpiScaleForWindow(hwnd, this);
         var threshold = (int)Math.Round(DockSnapDistance * scale);
 
         // 多显示器拼接处的“内缝”不算屏幕边缘，避免把停靠条塞进两块屏幕之间。
@@ -1893,8 +1892,7 @@ public partial class NoteWindow : Window
 
     private Drawing.Rectangle GetDockPeekLocalRect(int width, int height, IntPtr hwnd)
     {
-        var dpi = hwnd != IntPtr.Zero ? Native.GetDpiForWindow(hwnd) : 0;
-        var scale = dpi > 0 ? dpi / 96.0 : 1.0;
+        var scale = SystemCompat.GetDpiScaleForWindow(hwnd, this);
         var peek = Math.Max(2, (int)Math.Ceiling(DockPeekSize * scale));
         var length = Math.Max(8, (int)Math.Ceiling(DockHandleLength * scale));
         var w = Math.Max(1, width);
@@ -1930,8 +1928,7 @@ public partial class NoteWindow : Window
         if (w <= 0 || h <= 0) return;
         var local = GetDockPeekLocalRect(w, h, hwnd);
         if (local.IsEmpty) return;
-        var rgn = Native.CreateRectRgn(local.Left, local.Top, local.Right, local.Bottom);
-        Native.SetWindowRgn(hwnd, rgn, true);
+        SystemCompat.TrySetWindowRegion(hwnd, local.Left, local.Top, local.Right, local.Bottom);
     }
 
     private void ApplyDockClipToWorkArea()
@@ -1953,8 +1950,7 @@ public partial class NoteWindow : Window
             ApplyDockPeekRegion();
             return;
         }
-        var rgn = Native.CreateRectRgn(left, top, right, bottom);
-        Native.SetWindowRgn(hwnd, rgn, true);
+        SystemCompat.TrySetWindowRegion(hwnd, left, top, right, bottom);
     }
 
     private void ClearDockRegion()
@@ -1962,7 +1958,7 @@ public partial class NoteWindow : Window
         var hwnd = new WindowInteropHelper(this).Handle;
         if (hwnd != IntPtr.Zero)
         {
-            Native.SetWindowRgn(hwnd, IntPtr.Zero, true);
+            SystemCompat.TryClearWindowRegion(hwnd);
         }
     }
 
@@ -1991,33 +1987,6 @@ public partial class NoteWindow : Window
         [DllImport("user32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
-
-        [DllImport("user32.dll")]
-        public static extern int SetWindowRgn(IntPtr hWnd, IntPtr hRgn, [MarshalAs(UnmanagedType.Bool)] bool bRedraw);
-
-        [DllImport("gdi32.dll")]
-        public static extern IntPtr CreateRectRgn(int nLeftRect, int nTopRect, int nRightRect, int nBottomRect);
-
-        [DllImport("user32.dll")]
-        public static extern uint GetDpiForWindow(IntPtr hwnd);
-
-        public const int GWL_EXSTYLE = -20;
-        public const int WS_EX_TRANSPARENT = 0x00000020;
-        public const uint SWP_NOSIZE = 0x0001;
-        public const uint SWP_NOMOVE = 0x0002;
-        public const uint SWP_NOZORDER = 0x0004;
-        public const uint SWP_NOACTIVATE = 0x0010;
-        public const uint SWP_FRAMECHANGED = 0x0020;
-
-        [DllImport("user32.dll")]
-        public static extern int GetWindowLong(IntPtr hWnd, int nIndex);
-
-        [DllImport("user32.dll")]
-        public static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
-
-        [DllImport("user32.dll")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
     }
 
     // ---------------------------------------------------------------- 设置抽屉
@@ -2252,21 +2221,10 @@ public partial class NoteWindow : Window
         var hwnd = new WindowInteropHelper(this).Handle;
         if (hwnd == IntPtr.Zero) return;
 
-        var exStyle = Native.GetWindowLong(hwnd, Native.GWL_EXSTYLE);
-        var newStyle = enabled
-            ? exStyle | Native.WS_EX_TRANSPARENT
-            : exStyle & ~Native.WS_EX_TRANSPARENT;
-        if (newStyle == exStyle)
+        if (SystemCompat.TrySetClickThrough(hwnd, enabled))
         {
             _windowClickThroughApplied = enabled;
-            return;
         }
-
-        Native.SetWindowLong(hwnd, Native.GWL_EXSTYLE, newStyle);
-        // 让扩展样式立即生效，同时不改变窗口位置、尺寸和 Z 序。
-        Native.SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0,
-            Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE | Native.SWP_FRAMECHANGED);
-        _windowClickThroughApplied = enabled;
     }
 
     private void PopulateClickThroughSettings()

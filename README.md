@@ -92,8 +92,10 @@
 
 ### 运行环境
 
-- Windows 10 / 11（x64）
+- Windows 10 1607（内部版本 14393）及以上 / Windows 11（x64）
 - 从源码构建需要 [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
+
+> .NET 9 桌面运行时最低要求 Windows 10 1607；Windows 7 / 8 / 8.1 以及 Windows 10 1507 / 1511 无法运行当前版本。程序启动时会检测系统版本并给出不兼容提示，低版本系统需要先升级系统。
 
 ### 从源码运行
 
@@ -123,6 +125,17 @@ dotnet publish .\ShiGuangNotes.csproj -c Release -r win-x64 --self-contained tru
 
 > 请保持 `IncludeNativeLibrariesForSelfExtract=false`。在部分受控 Windows 环境下，开启 `IncludeNativeLibrariesForSelfExtract=true` 的单文件版本会因无法解压原生库到临时目录而启动失败。
 
+### 旧系统兼容适配
+
+程序内置 `Services/SystemCompat.cs` 兼容层，并针对旧版 Windows 10 做了以下处理：
+
+- **自动切换软件渲染**：通过 `RtlGetVersion` 读取真实系统版本；在 Windows 10 及更早系统（含 Windows Server 2016/2019/2022）或远程桌面会话中，创建任何窗口前将 `RenderOptions.ProcessRenderMode` 设为 `SoftwareOnly`，避开旧显卡驱动在 WPF 硬件渲染管线（尤其是透明窗口与阴影）中导致的启动崩溃；Windows 11 仍保持默认硬件渲染。
+- **安全模式**：设置环境变量 `SHIGUANG_SAFE_MODE=1`，或以 `ShiGuangNotes.exe --safe-mode` 启动，可在任意系统上强制使用软件渲染。
+- **DPI 与原生 API 回退**：`GetDpiForWindow` 改为通过 `NativeLibrary.TryGetExport` 动态解析，缺失时依次回退到 WPF `VisualTreeHelper.GetDpi` 和 GDI `GetDeviceCaps`；窗口裁剪（`SetWindowRgn` / `CreateRectRgn`）与鼠标穿透样式（`SetWindowLong` / `SetWindowPos`）封装为安全调用，失败不会抛出异常。
+- **启动兜底**：数据加载、托盘显示、全局快捷键、开机自启、便签窗口创建与便签中心打开均有独立异常保护；单个组件失败时记录日志并继续运行，不会直接启动崩溃。所有可见便签都创建失败时会弹出兼容模式提示。
+- **兼容清单**：`app.manifest` 声明 Windows 7 / 8 / 8.1 / 10 / 11 的 `supportedOS`，DPI 使用 `PerMonitorV2, PerMonitor` 有序回退，并保留 `dpiAware=true/pm` 供旧系统回退。
+- **排障日志**：每次启动覆盖写入 `Data\compat.log`（系统版本、进程位数、远程会话、渲染模式、安全模式）；`Data\error.log` 中每条异常也会附带同样的环境信息。
+
 ## 数据与备份
 
 程序采用**便携模式**，所有数据保存在程序目录的 `Data` 文件夹内，复制整个程序文件夹即可迁移：
@@ -132,7 +145,8 @@ dotnet publish .\ShiGuangNotes.csproj -c Release -r win-x64 --self-contained tru
 | `notes.json` | 便签内容、待办与循环任务（含周期类型与完成周期）、倒计时、位置与外观设置；`DockEdge` 记录停靠边缘（`none` / `left` / `right` / `top` / `bottom`） |
 | `notes.bak.json` | 每次保存前自动保留的上一版备份 |
 | `settings.json` | 程序设置（开机自启、靠边隐藏停靠开关等） |
-| `error.log` | 仅在发生异常时生成，便于排查 |
+| `error.log` | 仅在发生异常时生成，便于排查；每条异常附带系统与渲染模式信息 |
+| `compat.log` | 每次启动覆盖写入，记录系统版本、进程位数、是否远程会话、WPF 渲染模式与是否安全模式，便于低版本系统排障 |
 
 - 保存流程为“写入临时文件 → 备份上一版 → 原子替换”，尽量避免崩溃或断电造成数据损坏。
 - `notes.json` 损坏时会自动隔离为 `notes.json.corrupt-时间戳` 并以空白数据启动。
@@ -145,7 +159,7 @@ dotnet publish .\ShiGuangNotes.csproj -c Release -r win-x64 --self-contained tru
 .
 ├─ App.xaml / App.xaml.cs          # 应用入口、单实例、保存调度、倒计时与托盘协调
 ├─ ShiGuangNotes.csproj            # 项目配置（net9.0-windows / WPF / WinForms 托盘）
-├─ app.manifest                    # Per-Monitor V2 DPI 感知与权限清单
+├─ app.manifest                    # 多版本 supportedOS、PerMonitorV2/PerMonitor 与旧系统 DPI 回退
 ├─ Assets/
 │  └─ app.ico                       # 多尺寸应用图标
 ├─ Models/
@@ -154,7 +168,8 @@ dotnet publish .\ShiGuangNotes.csproj -c Release -r win-x64 --self-contained tru
 │  ├─ NoteModel.cs                  # 便签模型、停靠边与窗口尺寸约束
 │  └─ NoteTheme.cs                  # 7 套主题定义
 ├─ Services/
-│  ├─ DataService.cs                # 便携数据读写、原子保存、导入导出
+│  ├─ DataService.cs                # 便携数据读写、原子保存、导入导出与兼容环境日志
+│  ├─ SystemCompat.cs               # 旧系统兼容层：系统版本探测、软件渲染切换、DPI/窗口/穿透安全回退
 │  ├─ CountdownInput.cs             # 倒计时日期 / 时间输入解析（多格式、两位年份、全角兼容）
 │  ├─ HotkeyService.cs              # 全局快捷键注册
 │  ├─ StartupManager.cs             # 开机自启项管理
@@ -174,6 +189,7 @@ dotnet publish .\ShiGuangNotes.csproj -c Release -r win-x64 --self-contained tru
 
 - 调试多开时，可设置环境变量 `SHIGUANG_INSTANCE_SUFFIX`（例如 `sgnote`），使单实例互斥量、唤醒事件与开机自启值名互相隔离；正常使用请勿设置，此时自启项值名为 `ShiGuangNotes`。
 - 程序默认将 `Data` 放在可执行文件所在目录；调试多个实例时请复制可执行目录，避免共用同一份数据。
+- 需要验证低版本系统兼容模式时，可设置 `SHIGUANG_SAFE_MODE=1` 或传入 `--safe-mode`，启动后查看 `Data\compat.log` 中的 `RenderMode=SoftwareOnly` 与 `SafeMode=True`。
 - 需要重新生成预览图时，可先截取窗口原始截图，再运行 `pwsh ./Tools/compose_preview.ps1 -In <原图> -Out docs/preview/<名称>.png`。
 
 ## 许可证
