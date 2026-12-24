@@ -4,7 +4,7 @@
         Title="便签中心 · 拾光便签"
         Width="1020" Height="600" MinWidth="900" MinHeight="540"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
-        ResizeMode="NoResize" WindowStartupLocation="CenterScreen"
+        ResizeMode="NoResize" ShowInTaskbar="True" WindowStartupLocation="CenterScreen"
         FontFamily="Microsoft YaHei UI" UseLayoutRounding="True" SnapsToDevicePixels="True"
         TextOptions.TextFormattingMode="Display"
         PreviewKeyDown="ManagerWindow_PreviewKeyDown">

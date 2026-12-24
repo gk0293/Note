@@ -4,7 +4,7 @@
         Title="拾光便签"
         Width="420" Height="540" MinWidth="260" MinHeight="180"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
-        ResizeMode="NoResize" ShowInTaskbar="True" WindowStartupLocation="Manual"
+        ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="Manual"
         FontFamily="Microsoft YaHei UI" UseLayoutRounding="True" SnapsToDevicePixels="True"
         TextOptions.TextFormattingMode="Display"
         PreviewKeyDown="NoteWindow_PreviewKeyDown">
