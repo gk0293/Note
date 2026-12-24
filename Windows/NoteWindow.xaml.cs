@@ -1274,18 +1274,19 @@ public partial class NoteWindow : Window
         var dateText = CountdownDateBox.Text.Trim();
         var timeText = CountdownTimeBox.Text.Trim();
 
-        if (!DateTime.TryParseExact(dateText, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+        if (!CountdownInput.TryParseDate(dateText, out var date))
         {
-            ShowCountdownMessage("日期格式不正确，请按 2026-12-31 的格式填写。", isError: true);
+            ShowCountdownMessage("日期格式不正确，请填写如 2027-12-27、2027/12/27、27-12-27 或 2027年12月27日。", isError: true);
             CountdownDateBox.Focus();
+            CountdownDateBox.SelectAll();
             return false;
         }
 
-        if (!TimeSpan.TryParseExact(timeText, new[] { @"hh\:mm", @"h\:mm" }, CultureInfo.InvariantCulture, out var time)
-            || time < TimeSpan.Zero || time >= TimeSpan.FromDays(1))
+        if (!CountdownInput.TryParseTime(timeText, out var time))
         {
-            ShowCountdownMessage("时间格式不正确，请按 23:59 的格式填写。", isError: true);
+            ShowCountdownMessage("时间格式不正确，请按 23:59 或 9:30 的格式填写。", isError: true);
             CountdownTimeBox.Focus();
+            CountdownTimeBox.SelectAll();
             return false;
         }
 
