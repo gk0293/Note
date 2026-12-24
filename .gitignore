@@ -1,0 +1,20 @@
+# 构建产物
+[Bb]in/
+[Oo]bj/
+publish/
+_publish_*/
+
+# 本地运行数据（便携模式保存在程序目录 Data 下）
+Data/
+
+# IDE / 用户配置
+.vs/
+.idea/
+*.user
+*.suo
+*.DotSettings.user
+
+# 生成物与系统文件
+Tools/icon_preview.png
+Thumbs.db
+.DS_Store

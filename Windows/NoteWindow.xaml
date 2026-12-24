@@ -1,0 +1,789 @@
+<Window x:Class="ShiGuangNotes.Windows.NoteWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="拾光便签"
+        Width="420" Height="540" MinWidth="260" MinHeight="180"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" ShowInTaskbar="True" WindowStartupLocation="Manual"
+        FontFamily="Microsoft YaHei UI" UseLayoutRounding="True" SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display"
+        PreviewKeyDown="NoteWindow_PreviewKeyDown">
+
+    <Window.Resources>
+
+        <DropShadowEffect x:Key="CardShadow" BlurRadius="26" ShadowDepth="7" Direction="270" Opacity="0.22" Color="#000000"/>
+
+        <Style x:Key="HeaderIconButton" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Width" Value="32"/>
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="Margin" Value="1,0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource ControlInkBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="9">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="False"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource ControlHoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource ControlHoverStrongBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bg" Property="Opacity" Value="0.3"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DrawerIconButton" TargetType="Button" BasedOn="{StaticResource HeaderIconButton}">
+            <Setter Property="Foreground" Value="{DynamicResource DrawerInkBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="9">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="False"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource DrawerHoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bg" Property="Opacity" Value="0.65"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bg" Property="Opacity" Value="0.3"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PrimaryButton" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="Padding" Value="16,0"/>
+            <Setter Property="FontFamily" Value="Microsoft YaHei UI"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Background" Value="{DynamicResource DrawerAccentBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource DrawerOnAccentBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="11" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="False"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Opacity" Value="0.88"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bg" Property="Opacity" Value="0.72"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bg" Property="Opacity" Value="0.4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SecondaryButton" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="Padding" Value="14,0"/>
+            <Setter Property="FontFamily" Value="Microsoft YaHei UI"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource DrawerBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="{DynamicResource DrawerInkBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="11" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="False"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource DrawerHoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bg" Property="Opacity" Value="0.65"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bg" Property="Opacity" Value="0.35"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ChipButton" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="Margin" Value="0,0,6,6"/>
+            <Setter Property="FontFamily" Value="Microsoft YaHei UI"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Background" Value="{DynamicResource DrawerSurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource DrawerBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="{DynamicResource DrawerInkBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="14" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="False"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource DrawerAccentBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource DrawerAccentBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bg" Property="Opacity" Value="0.65"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DrawerActionButton" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="Margin" Value="0,0,0,7"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="FontFamily" Value="Microsoft YaHei UI"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Background" Value="{DynamicResource DrawerSurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource DrawerBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="{DynamicResource DrawerInkBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="11" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" RecognizesAccessKey="False"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource DrawerHoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bg" Property="Opacity" Value="0.65"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DrawerInput" TargetType="TextBox">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="FontFamily" Value="Microsoft YaHei UI"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Background" Value="{DynamicResource DrawerSurfaceBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource DrawerInkBrush}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource DrawerAccentBrush}"/>
+            <Setter Property="SelectionBrush" Value="{DynamicResource DrawerAccentBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource DrawerBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="10" Padding="{TemplateBinding Padding}">
+                            <ScrollViewer x:Name="PART_ContentHost" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource DrawerAccentBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DrawerSwitchToggle" TargetType="ToggleButton">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Width" Value="42"/>
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Grid Background="Transparent">
+                            <Border x:Name="Track" CornerRadius="12" Background="{DynamicResource DrawerSliderTrackBrush}"/>
+                            <Ellipse x:Name="Thumb" Width="18" Height="18" Fill="{DynamicResource DrawerThumbFillBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="3,0,0,0"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Track" Property="Background" Value="{DynamicResource DrawerAccentBrush}"/>
+                                <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
+                                <Setter TargetName="Thumb" Property="Margin" Value="0,0,3,0"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Track" Property="Opacity" Value="0.88"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Track" Property="Opacity" Value="0.4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SlimSlider" TargetType="Slider">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="IsMoveToPointEnabled" Value="True"/>
+            <Setter Property="IsSnapToTickEnabled" Value="True"/>
+            <Setter Property="TickFrequency" Value="1"/>
+            <Setter Property="Minimum" Value="0"/>
+            <Setter Property="Maximum" Value="100"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid Background="Transparent" VerticalAlignment="Center" Height="24">
+                            <Border Height="5" CornerRadius="2.5" Background="{DynamicResource DrawerSliderTrackBrush}" VerticalAlignment="Center"/>
+                            <Track x:Name="PART_Track" VerticalAlignment="Center">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="{x:Static Slider.DecreaseLarge}" Focusable="False">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="RepeatButton">
+                                                <Border Height="5" CornerRadius="2.5" Background="{DynamicResource DrawerAccentBrush}"/>
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.DecreaseRepeatButton>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="{x:Static Slider.IncreaseLarge}" Focusable="False">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="RepeatButton">
+                                                <Border Height="5" Background="Transparent"/>
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.IncreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Width="16" Height="16" Cursor="Hand">
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Border Width="16" Height="16" CornerRadius="8" Background="{DynamicResource DrawerThumbFillBrush}" BorderBrush="{DynamicResource DrawerAccentBrush}" BorderThickness="3"/>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SlimProgressBar" TargetType="ProgressBar">
+            <Setter Property="Background" Value="{DynamicResource DividerBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentControlBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ProgressBar">
+                        <Grid>
+                            <Border x:Name="PART_Track" Background="{TemplateBinding Background}" CornerRadius="2"/>
+                            <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="{TemplateBinding Foreground}" CornerRadius="2"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="TaskCheckBox" TargetType="CheckBox">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Width" Value="18"/>
+            <Setter Property="Height" Value="18"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Border x:Name="Box" Width="18" Height="18" CornerRadius="6" Background="Transparent" BorderBrush="{DynamicResource CheckBorderBrush}" BorderThickness="1.5">
+                            <TextBlock x:Name="Mark" Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" Foreground="{DynamicResource DrawerOnAccentBrush}" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-1,0,0"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{DynamicResource AccentControlBrush}"/>
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentControlBrush}"/>
+                                <Setter TargetName="Mark" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentControlBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Box" Property="Opacity" Value="0.4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="TaskTextBox" TargetType="TextBox">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="FontFamily" Value="Microsoft YaHei UI"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="AcceptsReturn" Value="False"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource AccentControlBrush}"/>
+            <Setter Property="SelectionBrush" Value="{DynamicResource SelectionBrush}"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+
+        <Style x:Key="TaskDeleteButton" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Width" Value="22"/>
+            <Setter Property="Height" Value="22"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" Background="Transparent" CornerRadius="6">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource ControlHoverBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AccentControlBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SectionLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="10.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource DrawerMutedBrush}"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+        </Style>
+
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="{DynamicResource DrawerMutedBrush}"/>
+            <Setter Property="Margin" Value="0,0,0,5"/>
+        </Style>
+
+        <Style x:Key="OptionLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Foreground" Value="{DynamicResource DrawerInkBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <Style x:Key="OptionValue" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas"/>
+            <Setter Property="Foreground" Value="{DynamicResource DrawerMutedBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <Style x:Key="EditorScrollBar" TargetType="ScrollBar" BasedOn="{StaticResource SlimScrollBar}"/>
+
+    </Window.Resources>
+
+    <Grid x:Name="RootHost">
+        <Border x:Name="CardBorder" Margin="14" CornerRadius="22"
+                Background="{DynamicResource CardBgBrush}"
+                BorderBrush="{DynamicResource CardBorderBrush}"
+                BorderThickness="1"
+                Effect="{StaticResource CardShadow}">
+            <Grid>
+
+                <!-- Main sticky note -->
+                <Grid x:Name="CardRoot">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="46"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="36"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Header / drag area -->
+                    <Grid Grid.Row="0" Background="Transparent" MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Orientation="Horizontal" Margin="18,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
+                            <Border Width="20" Height="20" CornerRadius="6" Background="{DynamicResource AccentControlBrush}">
+                                <TextBlock Text="&#xE70B;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10.5"
+                                           Foreground="{DynamicResource DrawerOnAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <TextBlock x:Name="BrandLabel" Text="拾光便签" Margin="7,0,0,0" FontSize="11.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource ControlInkBrush}" VerticalAlignment="Center"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0">
+                            <Button x:Name="PinButton" Style="{StaticResource HeaderIconButton}" Click="PinButton_Click" ToolTipService.InitialShowDelay="300">
+                                <TextBlock Text="&#xE718;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"/>
+                            </Button>
+                            <Button x:Name="NewButton" Style="{StaticResource HeaderIconButton}" Click="NewButton_Click" ToolTip="新建便签 (Ctrl+Alt+N)" ToolTipService.InitialShowDelay="350">
+                                <TextBlock Text="&#xE710;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13"/>
+                            </Button>
+                            <Button x:Name="MenuButton" Style="{StaticResource HeaderIconButton}" Click="MenuButton_Click" ToolTip="外观与设置" ToolTipService.InitialShowDelay="300">
+                                <TextBlock Text="&#xE712;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"/>
+                            </Button>
+                            <Button x:Name="CloseButton" Style="{StaticResource HeaderIconButton}" Click="CloseButton_Click" ToolTip="收起便签（内容保留）" ToolTipService.InitialShowDelay="350">
+                                <TextBlock Text="&#xE711;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12"/>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Content: scrolls as a whole when the window is made short -->
+                    <ScrollViewer x:Name="ContentScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" PreviewMouseWheel="ContentScroll_PreviewMouseWheel">
+                        <ScrollViewer.Resources>
+                            <Style TargetType="ScrollBar" BasedOn="{StaticResource SlimScrollBar}"/>
+                        </ScrollViewer.Resources>
+                        <StackPanel x:Name="ContentStack" Margin="0,0,0,2">
+                        <Grid Margin="20,2,20,0">
+                            <TextBox x:Name="TitleBox" MaxLength="80" AcceptsReturn="False" TextWrapping="Wrap"
+                                     Background="Transparent" BorderThickness="0" Padding="0"
+                                     FontFamily="Microsoft YaHei UI" FontSize="21" FontWeight="Bold"
+                                     Foreground="{DynamicResource InkBrush}" CaretBrush="{DynamicResource AccentControlBrush}"
+                                     SelectionBrush="{DynamicResource SelectionBrush}" FocusVisualStyle="{x:Null}"
+                                     TextChanged="TitleBox_TextChanged"
+                                     PreviewKeyDown="TitleBox_PreviewKeyDown"
+                                     GotKeyboardFocus="Editor_GotKeyboardFocus" LostKeyboardFocus="Editor_LostKeyboardFocus"/>
+                            <TextBlock x:Name="TitlePlaceholder" Text="给便签起个标题" IsHitTestVisible="False"
+                                       FontSize="21" FontWeight="Bold" Foreground="{DynamicResource MutedBrush}" Opacity="0.55"
+                                       Margin="1,1,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
+                        </Grid>
+
+                        <Grid x:Name="BodyHost" Margin="20,6,14,6">
+                                <TextBox x:Name="BodyBox" Padding="0,0,4,0"
+                                         AcceptsReturn="True" TextWrapping="Wrap"
+                                         VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled"
+                                         MaxLength="30000"
+                                         Background="Transparent" BorderThickness="0"
+                                         FontFamily="Microsoft YaHei UI" FontSize="15"
+                                         Foreground="{DynamicResource InkBrush}" CaretBrush="{DynamicResource AccentControlBrush}"
+                                         SelectionBrush="{DynamicResource SelectionBrush}" FocusVisualStyle="{x:Null}"
+                                         TextChanged="BodyBox_TextChanged"
+                                         GotKeyboardFocus="Editor_GotKeyboardFocus" LostKeyboardFocus="Editor_LostKeyboardFocus"
+                                         PreviewMouseWheel="BodyBox_PreviewMouseWheel">
+                                    <TextBox.Resources>
+                                        <Style TargetType="ScrollBar" BasedOn="{StaticResource SlimScrollBar}"/>
+                                    </TextBox.Resources>
+                                </TextBox>
+                                <TextBlock x:Name="BodyPlaceholder" Text="写点什么…" IsHitTestVisible="False"
+                                           FontSize="15" Foreground="{DynamicResource MutedBrush}" Opacity="0.55"
+                                           Margin="1,2,0,0" VerticalAlignment="Top" Visibility="Collapsed"/>
+                            </Grid>
+
+                        <!-- Tasks: ordinary checklist + recurring sections; empty sections are hidden -->
+                        <StackPanel x:Name="ChecklistArea" Margin="20,2,16,6">
+                            <StackPanel x:Name="TaskSectionsPanel"/>
+                            <WrapPanel x:Name="AddTaskRow" Margin="-6,0,0,0">
+                                <Button x:Name="AddChecklistButton" Style="{StaticResource LinkButton}" Click="AddChecklistItem_Click"
+                                        Foreground="{DynamicResource AccentControlBrush}" Padding="6,3" FontSize="11.5" ToolTip="添加普通待办">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10.5" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                        <TextBlock Text="添加待办清单" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="AddDailyButton" Style="{StaticResource LinkButton}" Click="AddRecurringTask_Click" Tag="daily"
+                                        Foreground="{DynamicResource AccentControlBrush}" Padding="6,3" FontSize="11.5" Content="每日循环" ToolTip="添加每日循环任务"/>
+                                <Button x:Name="AddWeeklyButton" Style="{StaticResource LinkButton}" Click="AddRecurringTask_Click" Tag="weekly"
+                                        Foreground="{DynamicResource AccentControlBrush}" Padding="6,3" FontSize="11.5" Content="每周循环" ToolTip="添加每周循环任务"/>
+                                <Button x:Name="AddMonthlyButton" Style="{StaticResource LinkButton}" Click="AddRecurringTask_Click" Tag="monthly"
+                                        Foreground="{DynamicResource AccentControlBrush}" Padding="6,3" FontSize="11.5" Content="每月循环" ToolTip="添加每月循环任务"/>
+                            </WrapPanel>
+                        </StackPanel>
+
+                        <!-- Countdown -->
+                        <Grid Margin="16,8,16,10">
+                        <Border x:Name="CountdownCard" CornerRadius="15" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" Padding="14,10,14,10">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <Grid Grid.Row="0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="&#xE823;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" Foreground="{DynamicResource AccentControlBrush}" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="CountdownLabel" Grid.Column="1" FontSize="11.5" Foreground="{DynamicResource MutedBrush}" Margin="6,0,8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock x:Name="CountdownTargetText" Grid.Column="2" FontSize="10.5" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
+                                </Grid>
+                                <TextBlock x:Name="CountdownMainText" Grid.Row="1" Margin="0,4,0,7" FontFamily="Cascadia Mono, Microsoft YaHei UI" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource InkBrush}" TextTrimming="CharacterEllipsis"/>
+                                <Grid Grid.Row="2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <ProgressBar x:Name="CountdownProgress" Style="{StaticResource SlimProgressBar}" Minimum="0" Maximum="1" Value="0" VerticalAlignment="Center" Margin="0,0,10,0" Height="4"/>
+                                    <TextBlock x:Name="CountdownProgressText" Grid.Column="1" FontSize="10" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
+                                </Grid>
+                            </Grid>
+                        </Border>
+
+                        <Grid x:Name="AddCountdownCard" Visibility="Collapsed" Height="46">
+                            <Rectangle RadiusX="14" RadiusY="14" Stroke="{DynamicResource DividerBrush}" StrokeThickness="1.2" StrokeDashArray="4 4" Fill="{DynamicResource SurfaceBrush}"/>
+                            <Button Style="{StaticResource BareButton}" Click="OpenCountdownSettings_Click" ToolTip="添加倒计时">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                    <TextBlock Text="&#xE823;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" Foreground="{DynamicResource AccentControlBrush}" VerticalAlignment="Center"/>
+                                    <TextBlock Text="添加倒计时，不错过重要时刻" FontSize="11.5" Foreground="{DynamicResource ControlInkBrush}" Margin="7,0,8,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="&#xE76C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="9" Foreground="{DynamicResource AccentControlBrush}" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                    </Grid>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- Footer -->
+                    <Grid Grid.Row="2" Margin="20,0,26,5">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+                            <TextBlock Text="&#xE823;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="CreatedText" FontSize="10.5" Foreground="{DynamicResource MutedBrush}" Margin="5,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
+                            <Ellipse x:Name="SaveDot" Width="5" Height="5" Fill="{DynamicResource AccentControlBrush}" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                            <TextBlock x:Name="SaveStatusText" Text="已保存" FontSize="10.5" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Resize grip -->
+                    <Thumb x:Name="ResizeGrip" Grid.RowSpan="3" Width="18" Height="18" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,4,4" Cursor="SizeNWSE" DragDelta="ResizeGrip_DragDelta" ToolTip="拖动调整大小">
+                        <Thumb.Template>
+                            <ControlTemplate TargetType="Thumb">
+                                <Grid Background="Transparent">
+                                    <Path Data="M 13,3 L 3,13 M 14,8 L 8,14 M 14,12 L 12,14" Stroke="{DynamicResource MutedBrush}" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Opacity="0.55"/>
+                                </Grid>
+                            </ControlTemplate>
+                        </Thumb.Template>
+                    </Thumb>
+                </Grid>
+
+                <!-- Settings drawer (full-card overlay) -->
+                <Grid x:Name="DrawerHost" Visibility="Collapsed">
+                    <Border CornerRadius="21" Background="{DynamicResource DrawerBgBrush}" BorderBrush="{DynamicResource DrawerBorderBrush}" BorderThickness="1">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <Grid Grid.Row="0" Margin="14,10,14,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="DrawerBackButton" Style="{StaticResource DrawerIconButton}" Click="CloseDrawer_Click" ToolTip="返回便签">
+                                    <TextBlock Text="&#xE72B;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12"/>
+                                </Button>
+                                <TextBlock Grid.Column="1" Text="便签设置" FontSize="15.5" FontWeight="Bold" Foreground="{DynamicResource DrawerInkBrush}" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                <Button x:Name="DrawerDoneButton" Grid.Column="2" Style="{StaticResource LinkButton}" Content="完成" Click="CloseDrawer_Click" Foreground="{DynamicResource DrawerAccentBrush}" FontSize="12.5" Padding="8,4"/>
+                            </Grid>
+
+                            <ScrollViewer x:Name="DrawerScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                                <ScrollViewer.Resources>
+                                    <Style TargetType="ScrollBar" BasedOn="{StaticResource SlimScrollBar}"/>
+                                </ScrollViewer.Resources>
+                                <StackPanel Margin="20,6,18,20">
+
+                                    <TextBlock Text="外观预览" Style="{StaticResource SectionLabel}"/>
+                                    <Border CornerRadius="14" Height="82" Background="{DynamicResource DrawerPreviewBackdropBrush}" ClipToBounds="True">
+                                        <Border Margin="12" CornerRadius="12" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" Padding="12,8">
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="文字预览 Aa 123" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource InkBrush}"/>
+                                                <TextBlock Text="背景与文字会随滑块实时变化" FontSize="10.5" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </Border>
+                                    <TextBlock Text="叠加在棋盘格上，便于观察透明效果" FontSize="10.5" Foreground="{DynamicResource DrawerMutedBrush}" Margin="2,6,0,14" TextTrimming="CharacterEllipsis"/>
+
+                                    <TextBlock Text="主题色" Style="{StaticResource SectionLabel}"/>
+                                    <WrapPanel x:Name="ThemeSwatchesPanel" Margin="0,0,0,8"/>
+
+                                    <Grid Margin="0,0,0,2">
+                                        <TextBlock Text="背景不透明度" Style="{StaticResource OptionLabel}"/>
+                                        <TextBlock x:Name="BgOpacityValue" Text="100%" Style="{StaticResource OptionValue}" HorizontalAlignment="Right"/>
+                                    </Grid>
+                                    <Slider x:Name="BgOpacitySlider" Style="{StaticResource SlimSlider}" Minimum="0" Maximum="100" Value="100" ValueChanged="BgOpacitySlider_ValueChanged" Margin="0,0,0,8"/>
+
+                                    <Grid Margin="0,0,0,2">
+                                        <TextBlock Text="文字不透明度" Style="{StaticResource OptionLabel}"/>
+                                        <TextBlock x:Name="TextOpacityValue" Text="100%" Style="{StaticResource OptionValue}" HorizontalAlignment="Right"/>
+                                    </Grid>
+                                    <Slider x:Name="TextOpacitySlider" Style="{StaticResource SlimSlider}" Minimum="0" Maximum="100" Value="100" ValueChanged="TextOpacitySlider_ValueChanged" Margin="0,0,0,8"/>
+
+                                    <Grid Margin="0,2,0,6">
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="正文字号" Style="{StaticResource OptionLabel}"/>
+                                            <TextBlock x:Name="FontHint" Text="正文中按住 Ctrl 滚轮也可调节" FontSize="10" Foreground="{DynamicResource DrawerMutedBrush}" Margin="0,3,0,0"/>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                            <Button x:Name="FontMinusButton" Style="{StaticResource SecondaryButton}" Width="34" Padding="0" Height="32" Click="FontMinusButton_Click" ToolTip="减小字号" Content="−" FontSize="16"/>
+                                            <TextBlock x:Name="FontSizeText" Text="15 px" Width="50" TextAlignment="Center" VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="{DynamicResource DrawerInkBrush}"/>
+                                            <Button x:Name="FontPlusButton" Style="{StaticResource SecondaryButton}" Width="34" Padding="0" Height="32" Click="FontPlusButton_Click" ToolTip="增大字号" Content="＋" FontSize="12"/>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <Grid Margin="0,10,0,2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                            <TextBlock Text="靠边隐藏停靠" Style="{StaticResource OptionLabel}"/>
+                                            <TextBlock x:Name="DockHint" Text="拖到屏幕边缘自动停靠，置顶时同样生效" FontSize="10" Foreground="{DynamicResource DrawerMutedBrush}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                        <ToggleButton x:Name="EdgeDockToggle" Grid.Column="1" Style="{StaticResource DrawerSwitchToggle}" VerticalAlignment="Center" Checked="EdgeDockToggle_Changed" Unchecked="EdgeDockToggle_Changed" ToolTip="拖到屏幕边缘自动停靠并隐藏（置顶时同样生效）" AutomationProperties.AutomationId="EdgeDockToggle"/>
+                                    </Grid>
+
+                                    <Border Height="1" Background="{DynamicResource DrawerBorderBrush}" Margin="0,12,0,14"/>
+
+                                    <StackPanel x:Name="CountdownSection">
+                                        <TextBlock Text="倒计时" Style="{StaticResource SectionLabel}"/>
+                                        <TextBlock Text="名称（可选）" Style="{StaticResource FieldLabel}"/>
+                                        <TextBox x:Name="CountdownNameBox" Style="{StaticResource DrawerInput}" MaxLength="24" Margin="0,0,0,9" KeyDown="CountdownInput_KeyDown"/>
+
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="8"/>
+                                                <ColumnDefinition Width="64"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="目标日期" Style="{StaticResource FieldLabel}"/>
+                                                <TextBox x:Name="CountdownDateBox" Style="{StaticResource DrawerInput}" Padding="7,0" MaxLength="10" KeyDown="CountdownInput_KeyDown"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="时间" Style="{StaticResource FieldLabel}"/>
+                                                <TextBox x:Name="CountdownTimeBox" Style="{StaticResource DrawerInput}" Padding="7,0" MaxLength="5" KeyDown="CountdownInput_KeyDown"/>
+                                            </StackPanel>
+                                        </Grid>
+                                        <TextBlock Text="日期格式 2026-12-31，时间格式 23:59（24 小时制）" FontSize="10" Foreground="{DynamicResource DrawerMutedBrush}" Margin="1,6,0,0" TextWrapping="Wrap"/>
+
+                                        <WrapPanel Margin="0,10,0,2">
+                                            <Button Style="{StaticResource ChipButton}" Content="1 小时后" Tag="hour1" Click="CountdownPreset_Click"/>
+                                            <Button Style="{StaticResource ChipButton}" Content="明天 09:00" Tag="tomorrow" Click="CountdownPreset_Click"/>
+                                            <Button Style="{StaticResource ChipButton}" Content="3 天后" Tag="day3" Click="CountdownPreset_Click"/>
+                                            <Button Style="{StaticResource ChipButton}" Content="下周一 09:00" Tag="monday" Click="CountdownPreset_Click"/>
+                                        </WrapPanel>
+
+                                        <TextBlock x:Name="CountdownMessage" FontSize="11.5" TextWrapping="Wrap" MinHeight="18" Margin="1,4,0,6"/>
+
+                                        <WrapPanel Margin="0,0,0,0">
+                                            <Button x:Name="SaveCountdownButton" Style="{StaticResource PrimaryButton}" Content="保存倒计时" Click="SaveCountdownButton_Click" Margin="0,0,8,6"/>
+                                            <Button x:Name="ClearCountdownButton" Style="{StaticResource SecondaryButton}" Content="清除倒计时" Click="ClearCountdownButton_Click" Margin="0,0,0,6"/>
+                                        </WrapPanel>
+                                    </StackPanel>
+
+                                    <Border Height="1" Background="{DynamicResource DrawerBorderBrush}" Margin="0,16,0,14"/>
+
+                                    <TextBlock Text="便签操作" Style="{StaticResource SectionLabel}"/>
+                                    <Button x:Name="DuplicateButton" Style="{StaticResource DrawerActionButton}" Click="DuplicateButton_Click">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="&#xE8C8;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center" Margin="0,0,9,0"/>
+                                            <TextBlock Grid.Column="1" Text="复制为新便签" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="2" Text="&#xE76C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="9" Opacity="0.55" VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </Button>
+                                    <Button x:Name="ExportTxtButton" Style="{StaticResource DrawerActionButton}" Click="ExportTxtButton_Click">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="&#xE7C3;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center" Margin="0,0,9,0"/>
+                                            <TextBlock Grid.Column="1" Text="导出为 TXT 文本" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="2" Text="&#xE76C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="9" Opacity="0.55" VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </Button>
+                                    <Button x:Name="TrashButton" Style="{StaticResource DrawerActionButton}" Click="TrashButton_Click" Foreground="{DynamicResource DrawerDangerBrush}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="&#xE74D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center" Margin="0,0,9,0"/>
+                                            <TextBlock Grid.Column="1" Text="移入回收站" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="2" Text="&#xE76C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="9" Opacity="0.55" VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </Button>
+
+                                    <TextBlock x:Name="ActionMessage" FontSize="11.5" TextWrapping="Wrap" MinHeight="16" Margin="1,2,0,0" Foreground="{DynamicResource DrawerAccentBrush}"/>
+
+                                    <TextBlock Text="所有更改都会自动保存在本机" FontSize="10.5" Foreground="{DynamicResource DrawerMutedBrush}" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+            </Grid>
+        </Border>
+
+        <!-- Collapsed edge-dock tab: only this pill remains visible at the screen edge -->
+        <Border x:Name="DockPeekHandle" Visibility="Collapsed"
+                Width="10" Height="72"
+                HorizontalAlignment="Right" VerticalAlignment="Center"
+                CornerRadius="5,0,0,5"
+                Background="{DynamicResource DockTabBrush}"
+                BorderBrush="{DynamicResource DockTabBorderBrush}"
+                BorderThickness="1"
+                Cursor="Hand"
+                AutomationProperties.AutomationId="DockPeekHandle"
+                MouseLeftButtonDown="DockPeekHandle_MouseLeftButtonDown"
+                ToolTip="靠边隐藏中，移入展开">
+            <StackPanel x:Name="DockPeekDots" Orientation="Vertical" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Ellipse Width="2.4" Height="2.4" Fill="{DynamicResource DockTabDotBrush}" Margin="1"/>
+                <Ellipse Width="2.4" Height="2.4" Fill="{DynamicResource DockTabDotBrush}" Margin="1"/>
+                <Ellipse Width="2.4" Height="2.4" Fill="{DynamicResource DockTabDotBrush}" Margin="1"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>
