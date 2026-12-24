@@ -635,7 +635,7 @@
                                             </StackPanel>
                                         </Border>
                                     </Border>
-                                    <TextBlock Text="叠加在棋盘格上，便于观察透明效果" FontSize="10.5" Foreground="{DynamicResource DrawerMutedBrush}" Margin="2,6,0,14" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="叠加在棋盘格上；设置面板背景与文字同步实时变化" FontSize="10.5" Foreground="{DynamicResource DrawerMutedBrush}" Margin="2,6,0,14" TextTrimming="CharacterEllipsis"/>
 
                                     <TextBlock Text="主题色" Style="{StaticResource SectionLabel}"/>
                                     <WrapPanel x:Name="ThemeSwatchesPanel" Margin="0,0,0,8"/>

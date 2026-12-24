@@ -330,18 +330,22 @@ public partial class NoteWindow : Window
         SetBrush("CheckBorderBrush", WithAlpha(_theme.Muted, Math.Max(txA * 0.75, 0.58)));
         SetBrush("ScrollThumbBrush", WithAlpha(_theme.Muted, Math.Max(txA * 0.55, 0.26)));
 
-        // 设置抽屉始终保持较高不透明度，保证阅读舒适。
-        SetBrush("DrawerBgBrush", _theme.Bg);
-        SetBrush("DrawerSurfaceBrush", _theme.Surface);
-        SetBrush("DrawerHoverBrush", Blend(_theme.Surface, _theme.Text, 0.07));
-        SetBrush("DrawerBorderBrush", _theme.Border);
-        SetBrush("DrawerInkBrush", _theme.Text);
-        SetBrush("DrawerMutedBrush", _theme.Muted);
-        SetBrush("DrawerAccentBrush", _theme.Accent);
+        // 设置抽屉与便签同步呈现背景 / 文字透明度，拖动滑块时无需返回即可看到效果；
+        // 输入框、滑块和操作按钮保留最低可读对比度，避免调到 0% 后难以操作。
+        var drawerSurfaceAlpha = Math.Max(bgA, 0.62);
+        var drawerActionAlpha = Math.Max(txA, 0.68);
+        SetBrush("DrawerBgBrush", WithAlpha(_theme.Bg, bgA));
+        SetBrush("DrawerSurfaceBrush", WithAlpha(_theme.Surface, drawerSurfaceAlpha));
+        SetBrush("DrawerHoverBrush", WithAlpha(Blend(_theme.Surface, _theme.Text, 0.07), Math.Max(drawerSurfaceAlpha, 0.70)));
+        SetBrush("DrawerBorderBrush", WithAlpha(_theme.Border, Math.Max(bgA * 0.95, 0.16)));
+        SetBrush("DrawerInkBrush", WithAlpha(_theme.Text, txA));
+        SetBrush("DrawerMutedBrush", WithAlpha(_theme.Muted, txA));
+        SetBrush("DrawerAccentBrush", WithAlpha(_theme.Accent, Math.Max(txA, 0.75)));
         SetBrush("DrawerOnAccentBrush", _theme.OnAccent);
         SetBrush("DrawerThumbFillBrush", _theme.Bg);
         SetBrush("DrawerSliderTrackBrush", Blend(_theme.Surface, _theme.Muted, 0.34));
-        SetBrush("DrawerDangerBrush", _theme.IsDark ? Color.FromRgb(0xFF, 0x9C, 0x8E) : Color.FromRgb(0xB3, 0x48, 0x3C));
+        var drawerDanger = _theme.IsDark ? Color.FromRgb(0xFF, 0x9C, 0x8E) : Color.FromRgb(0xB3, 0x48, 0x3C);
+        SetBrush("DrawerDangerBrush", WithAlpha(drawerDanger, drawerActionAlpha));
         Resources["DrawerPreviewBackdropBrush"] = CreatePreviewBackdrop(_theme);
 
         // 边缘停靠标签使用固定可读的强调色，不受便签透明度影响。
@@ -1989,6 +1993,9 @@ public partial class NoteWindow : Window
         _drawerOpen = true;
         _dockLeaveSince = null;
         PopulateDrawer();
+        // 设置界面打开时隐藏底下的便签内容，让抽屉本身充当实时透明度预览，避免两层文字重叠。
+        CardRoot.Visibility = Visibility.Collapsed;
+        CardBorder.Background = Brushes.Transparent;
         DrawerHost.Visibility = Visibility.Visible;
         DrawerHost.Opacity = 0;
         DrawerHost.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(130))
@@ -2098,6 +2105,8 @@ public partial class NoteWindow : Window
         DrawerHost.BeginAnimation(OpacityProperty, null);
         DrawerHost.Opacity = 1;
         DrawerHost.Visibility = Visibility.Collapsed;
+        CardRoot.Visibility = Visibility.Visible;
+        CardBorder.SetResourceReference(Border.BackgroundProperty, "CardBgBrush");
         CountdownMessage.Text = string.Empty;
         ActionMessage.Text = string.Empty;
         UpdateCountdownCardMode();
