@@ -133,8 +133,9 @@ dotnet publish .\ShiGuangNotes.csproj -c Release -r win-x64 --self-contained tru
 - **安全模式**：设置环境变量 `SHIGUANG_SAFE_MODE=1`，或以 `ShiGuangNotes.exe --safe-mode` 启动，可在任意系统上强制使用软件渲染。
 - **DPI 与原生 API 回退**：`GetDpiForWindow` 改为通过 `NativeLibrary.TryGetExport` 动态解析，缺失时依次回退到 WPF `VisualTreeHelper.GetDpi` 和 GDI `GetDeviceCaps`；窗口裁剪（`SetWindowRgn` / `CreateRectRgn`）与鼠标穿透样式（`SetWindowLong` / `SetWindowPos`）封装为安全调用，失败不会抛出异常。
 - **启动兜底**：数据加载、托盘显示、全局快捷键、开机自启、便签窗口创建与便签中心打开均有独立异常保护；单个组件失败时记录日志并继续运行，不会直接启动崩溃。所有可见便签都创建失败时会弹出兼容模式提示。
+- **托盘图标兜底**：通过 `Shell_NotifyIconGetRect` 校验图标是否真正注册；若开机自启时任务栏尚未就绪，`TrayService` 会自动重新发送 `NIM_ADD` 重试（前约 16 秒每 0.8 秒一次，之后每 5 秒一次）；同时监听 `TaskbarCreated` 广播，资源管理器重启后自动恢复托盘图标。关闭最后一张可见便签时托盘弹出一次“已隐藏在托盘”的提示气泡，提示可双击托盘图标或再次运行程序打开便签中心。
 - **兼容清单**：`app.manifest` 声明 Windows 7 / 8 / 8.1 / 10 / 11 的 `supportedOS`，DPI 使用 `PerMonitorV2, PerMonitor` 有序回退，并保留 `dpiAware=true/pm` 供旧系统回退。
-- **排障日志**：每次启动覆盖写入 `Data\compat.log`（系统版本、进程位数、远程会话、渲染模式、安全模式）；`Data\error.log` 中每条异常也会附带同样的环境信息。
+- **排障日志**：每次启动覆盖写入 `Data\compat.log`（系统版本、进程位数、完整性级别、远程会话、渲染模式、安全模式）；`Data\error.log` 中每条异常也会附带同样的环境信息。若 `Integrity=Low`，说明程序位于低完整性目录（如带 Low Mandatory Level 标签的项目文件夹），托盘图标和开机自启会受限，可用 `icacls "<文件夹>" /setintegritylevel (OI)(CI)Medium /T` 修复目录标签后重启。
 
 ## 数据与备份
 
@@ -146,7 +147,7 @@ dotnet publish .\ShiGuangNotes.csproj -c Release -r win-x64 --self-contained tru
 | `notes.bak.json` | 每次保存前自动保留的上一版备份 |
 | `settings.json` | 程序设置（开机自启、靠边隐藏停靠开关等） |
 | `error.log` | 仅在发生异常时生成，便于排查；每条异常附带系统与渲染模式信息 |
-| `compat.log` | 每次启动覆盖写入，记录系统版本、进程位数、是否远程会话、WPF 渲染模式与是否安全模式，便于低版本系统排障 |
+| `compat.log` | 每次启动覆盖写入，记录系统版本、进程位数、完整性级别、是否远程会话、WPF 渲染模式与是否安全模式，便于低版本系统与权限问题排障 |
 
 - 保存流程为“写入临时文件 → 备份上一版 → 原子替换”，尽量避免崩溃或断电造成数据损坏。
 - `notes.json` 损坏时会自动隔离为 `notes.json.corrupt-时间戳` 并以空白数据启动。

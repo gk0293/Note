@@ -32,6 +32,7 @@ public partial class App : Application
     private ManagerWindow? _manager;
     private bool _isExiting;
     private bool _saveTimerReady;
+    private bool _trayHintShown;
 
     public static App Instance => (App)Current;
 
@@ -460,6 +461,17 @@ public partial class App : Application
     {
         ScheduleSave();
         _manager?.RefreshView();
+        NotifyHiddenToTrayIfNeeded();
+    }
+
+    private void NotifyHiddenToTrayIfNeeded()
+    {
+        if (_isExiting || _trayHintShown) return;
+        var hasVisibleNote = _noteWindows.Values.Any(w => w.IsVisible);
+        if (hasVisibleNote || _manager?.IsVisible == true) return;
+
+        _trayHintShown = true;
+        _tray?.ShowBalloon("拾光便签已隐藏在托盘", "双击右下角托盘图标（可能在 ^ 中）即可重新打开便签中心。");
     }
 
     public void MoveToTrash(NoteModel note)
@@ -582,6 +594,7 @@ public partial class App : Application
     public void OnManagerHidden()
     {
         if (_manager != null && _manager.IsVisible) _manager.RefreshView();
+        NotifyHiddenToTrayIfNeeded();
     }
 
     public bool SetAutoStart(bool enabled)

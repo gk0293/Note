@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
@@ -9,6 +10,17 @@ public sealed class TrayService : IDisposable
     private readonly NotifyIcon _notifyIcon;
     private readonly ToolStripMenuItem _autoStartItem;
     private readonly Icon _icon;
+    private readonly TrayBridgeWindow _bridge;
+    private readonly System.Windows.Forms.Timer _iconWatchTimer;
+    private bool _wantsVisible;
+    private bool _disposed;
+    private bool _loggedRetry;
+    private int _retryCount;
+
+    private static readonly FieldInfo? NotifyWindowField =
+        typeof(NotifyIcon).GetField("_window", BindingFlags.Instance | BindingFlags.NonPublic);
+    private static readonly FieldInfo? NotifyIdField =
+        typeof(NotifyIcon).GetField("_id", BindingFlags.Instance | BindingFlags.NonPublic);
 
     public TrayService()
     {
@@ -19,6 +31,13 @@ public sealed class TrayService : IDisposable
             Text = "拾光便签 — 把重要的事留在眼前",
             Visible = false,
         };
+
+        // 监听 Explorer 重建任务栏的广播（例如重启资源管理器），收到后重新注册托盘图标。
+        _bridge = new TrayBridgeWindow();
+        _bridge.TaskbarCreated += OnTaskbarCreated;
+
+        _iconWatchTimer = new System.Windows.Forms.Timer { Interval = 800 };
+        _iconWatchTimer.Tick += (_, _) => EnsureIconRegistered();
 
         var menu = new ContextMenuStrip
         {
@@ -60,8 +79,183 @@ public sealed class TrayService : IDisposable
 
     public void Show(bool autoStartChecked)
     {
+        _wantsVisible = true;
+        _retryCount = 0;
+        _loggedRetry = false;
         UpdateAutoStartChecked(autoStartChecked);
-        _notifyIcon.Visible = true;
+        try
+        {
+            _notifyIcon.Visible = true;
+        }
+        catch (Exception ex)
+        {
+            if (!_loggedRetry)
+            {
+                _loggedRetry = true;
+                DataService.LogError("显示托盘图标失败，将自动重试", ex);
+            }
+        }
+
+        // 开机自启时 Explorer 任务栏可能尚未就绪，首次 NIM_ADD 会静默失败；
+        // 用定时器确认图标确实注册成功，失败则重新发送 NIM_ADD，而不是只把 Visible 置为 true。
+        if (!IsIconInTray())
+        {
+            _iconWatchTimer.Interval = 800;
+            _iconWatchTimer.Start();
+        }
+    }
+
+    private void OnTaskbarCreated()
+    {
+        if (_disposed || !_wantsVisible) return;
+        _retryCount = 0;
+        try
+        {
+            _notifyIcon.Visible = false;
+            _notifyIcon.Visible = true;
+        }
+        catch (Exception ex)
+        {
+            DataService.LogError("任务栏重建后恢复托盘图标失败", ex);
+        }
+
+        if (!IsIconInTray())
+        {
+            _iconWatchTimer.Interval = 800;
+            _iconWatchTimer.Start();
+        }
+    }
+
+    private void EnsureIconRegistered()
+    {
+        if (_disposed || !_wantsVisible)
+        {
+            _iconWatchTimer.Stop();
+            return;
+        }
+
+        if (IsIconInTray())
+        {
+            _iconWatchTimer.Stop();
+            _loggedRetry = false;
+            return;
+        }
+
+        try
+        {
+            _notifyIcon.Visible = false;
+            _notifyIcon.Visible = true;
+        }
+        catch (Exception ex)
+        {
+            if (!_loggedRetry)
+            {
+                _loggedRetry = true;
+                DataService.LogError("重试显示托盘图标失败", ex);
+            }
+        }
+
+        _retryCount++;
+        if (IsIconInTray())
+        {
+            _iconWatchTimer.Stop();
+            _loggedRetry = false;
+            return;
+        }
+
+        // 前 20 次约每 0.8 秒重试一次；之后放慢到每 5 秒一次，避免长期占用 CPU。
+        if (_retryCount > 20 && _iconWatchTimer.Interval != 5000)
+        {
+            _iconWatchTimer.Interval = 5000;
+        }
+    }
+
+    private bool IsIconInTray()
+    {
+        try
+        {
+            if (NotifyWindowField?.GetValue(_notifyIcon) is not NativeWindow window) return true;
+            var hwnd = window.Handle;
+            if (hwnd == IntPtr.Zero) return false;
+            var idValue = NotifyIdField?.GetValue(_notifyIcon);
+            if (idValue == null) return true;
+
+            var identifier = new NotifyIconIdentifier
+            {
+                cbSize = (uint)Marshal.SizeOf<NotifyIconIdentifier>(),
+                hWnd = hwnd,
+                uID = Convert.ToUInt32(idValue),
+                guidItem = Guid.Empty,
+            };
+            return Shell_NotifyIconGetRect(ref identifier, out _) == 0;
+        }
+        catch
+        {
+            // 无法探测时按已注册处理，避免图标反复闪烁。
+            return true;
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NotifyIconIdentifier
+    {
+        public uint cbSize;
+        public IntPtr hWnd;
+        public uint uID;
+        public Guid guidItem;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeRect
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [DllImport("shell32.dll")]
+    private static extern int Shell_NotifyIconGetRect(ref NotifyIconIdentifier identifier, out NativeRect rect);
+
+    /// <summary>隐藏的顶层窗口，用于接收 Explorer 广播的 TaskbarCreated 消息。</summary>
+    private sealed class TrayBridgeWindow : NativeWindow, IDisposable
+    {
+        private static readonly uint TaskbarCreatedMessage = RegisterWindowMessage("TaskbarCreated");
+        public event Action? TaskbarCreated;
+
+        public TrayBridgeWindow()
+        {
+            var cp = new CreateParams
+            {
+                Caption = "ShiGuangNotes.TrayBridge",
+                Style = 0,
+                ExStyle = 0,
+                X = 0,
+                Y = 0,
+                Width = 0,
+                Height = 0,
+                Parent = IntPtr.Zero,
+            };
+            CreateHandle(cp);
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            if ((uint)m.Msg == TaskbarCreatedMessage)
+            {
+                try { TaskbarCreated?.Invoke(); }
+                catch { /* 托盘恢复失败不能影响消息循环。 */ }
+            }
+            base.WndProc(ref m);
+        }
+
+        public void Dispose()
+        {
+            DestroyHandle();
+        }
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern uint RegisterWindowMessage(string lpString);
     }
 
     public void UpdateAutoStartChecked(bool value)
@@ -83,6 +277,13 @@ public sealed class TrayService : IDisposable
 
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
+        _wantsVisible = false;
+        _iconWatchTimer.Stop();
+        _iconWatchTimer.Dispose();
+        _bridge.TaskbarCreated -= OnTaskbarCreated;
+        _bridge.Dispose();
         _notifyIcon.Visible = false;
         _notifyIcon.Dispose();
         _icon.Dispose();

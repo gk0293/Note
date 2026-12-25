@@ -12,6 +12,8 @@ namespace ShiGuangNotes.Services;
 public static class SystemCompat
 {
     private const int SmRemoteSession = 0x1000;
+    private const int TokenIntegrityLevel = 25;
+    private const uint TokenQuery = 0x0008;
     private const int LogPixelsX = 88;
     private const int GwlExStyle = -20;
     private const int WsExTransparent = 0x00000020;
@@ -87,6 +89,54 @@ public static class SystemCompat
         }
     }
 
+    /// <summary>当前进程完整性级别；位于低完整性目录（如带 Low Mandatory Level 标签的项目文件夹）时会降为 Low，托盘图标与开机自启可能受限。</summary>
+    public static string IntegrityLevel
+    {
+        get
+        {
+            try
+            {
+                if (!OpenProcessToken(GetCurrentProcess(), TokenQuery, out var token)) return "Unknown";
+                try
+                {
+                    GetTokenInformation(token, TokenIntegrityLevel, IntPtr.Zero, 0, out var length);
+                    if (length <= 0) return "Unknown";
+                    var buffer = Marshal.AllocHGlobal(length);
+                    try
+                    {
+                        if (!GetTokenInformation(token, TokenIntegrityLevel, buffer, length, out _)) return "Unknown";
+                        var sid = Marshal.ReadIntPtr(buffer);
+                        if (sid == IntPtr.Zero) return "Unknown";
+                        var subAuthorityCount = Marshal.ReadByte(sid, 1);
+                        if (subAuthorityCount == 0) return "Unknown";
+                        var rid = Marshal.ReadInt32(sid, 8 + 4 * (subAuthorityCount - 1));
+                        return rid switch
+                        {
+                            >= 0x4000 => "System",
+                            >= 0x3000 => "High",
+                            >= 0x2100 => "MediumPlus",
+                            >= 0x2000 => "Medium",
+                            >= 0x1000 => "Low",
+                            _ => $"Untrusted(0x{rid:X})",
+                        };
+                    }
+                    finally
+                    {
+                        Marshal.FreeHGlobal(buffer);
+                    }
+                }
+                finally
+                {
+                    CloseHandle(token);
+                }
+            }
+            catch
+            {
+                return "Unknown";
+            }
+        }
+    }
+
     public static bool IsSoftwareRendering => _softwareRendering;
 
     /// <summary>必须在创建任何 WPF 窗口之前调用。</summary>
@@ -118,7 +168,7 @@ public static class SystemCompat
         var architecture = Environment.Is64BitProcess ? "x64" : "x86";
         var render = _softwareRendering ? "SoftwareOnly" : "Hardware/Default";
         return $"OS={OsDisplayName} {OsVersionValue} (build {OsVersionValue.Build}), Process={architecture}, " +
-               $"Remote={IsRemoteSession}, RenderMode={render}, SafeMode={IsSafeMode}";
+               $"Integrity={IntegrityLevel}, Remote={IsRemoteSession}, RenderMode={render}, SafeMode={IsSafeMode}";
     }
 
     /// <summary>
@@ -347,4 +397,16 @@ public static class SystemCompat
 
     [DllImport("gdi32.dll")]
     private static extern bool DeleteObject(IntPtr hObject);
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr GetCurrentProcess();
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool OpenProcessToken(IntPtr processHandle, uint desiredAccess, out IntPtr tokenHandle);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool GetTokenInformation(IntPtr tokenHandle, int tokenInformationClass, IntPtr tokenInformation, int tokenInformationLength, out int returnLength);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool CloseHandle(IntPtr hObject);
 }
